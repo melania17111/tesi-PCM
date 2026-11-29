@@ -5,8 +5,8 @@
 % posizione di microfono e sorgente
 
 %%
-filename = 'dataset_50_rooms.h5';
-room_idx = 14; % indice della stanza da analizzare
+filename = 'dataset_50_anaechoic_rooms.h5';
+room_idx = 0; % indice della stanza da analizzare
 group_path = sprintf('/room_%d', room_idx);
 
 raw_rirs = h5read(filename, [group_path '/rirs']);
@@ -53,31 +53,47 @@ G_norm = zeros(length(F),length(T), N_max+1);
 G_phase = zeros(length(F),length(T), N_max+1);
 G_tot = zeros(length(F),length(T), N_max+1);
 G_tot_glob = zeros(length(F),length(T));
-alpha_mat_per_bin = zeros(length(F), length(T), N_max+1, 2*N_max+1);
-alpha_per_bin = zeros(1, (N_max+1)^2);
-% F x T x M
 
+% alpha_mat_per_bin = zeros(length(F), length(T), N_max+1, 2*N_max+1);
+% alpha_per_bin = zeros(1, (N_max+1)^2);
+% % F x T x M
+% 
+% 
+% % per TF bin now
+% for i=1:length(F)
+%     for j=1:length(T)
+%         if correct == 1
+%             alpha_complex = alpha_real_to_complex(alpha(i,j,:), N_sup);
+%         else
+%             alpha_complex = alpha;
+%         end
+%         [~, G1, G2, G3, G4, G5] = PCM_per_bin(alpha_mat_per_bin_complex, N_sup, eta);
+% 
+%         G_sym(i,j,1:numel(G1))  = reshape(G1, 1, 1, []);
+%         G_norm(i,j,1:numel(G2)) = reshape(G2, 1, 1, []);
+%         G_phase(i,j,1:numel(G3))= reshape(G3, 1, 1, []);
+%         G_tot(i,j,1:numel(G4))  = reshape(G4, 1, 1, []);
+%         G_tot_glob(i,j) = G5;
+%     end
+% end
 
-% per TF bin now
-for i=1:length(F)
-    N_sup = min(N_max, floor(2*pi*r*F(i)/c));
-    
-    for j=1:length(T)
-        alpha_per_bin = reshape(alpha(i,j,:), 1, []);
-        alpha_mat_per_bin = alpha_vector_to_matrix(alpha_per_bin, N_sup);
-        if correct == 1
-            alpha_mat_per_bin_complex = alpha_real_to_complex(alpha_mat_per_bin, N_sup);
-        else
-            alpha_mat_per_bin_complex = alpha_mat_per_bin;
-        end
-        [~, G1, G2, G3, G4, G5] = PCM_per_bin(alpha_mat_per_bin_complex, N_sup, eta, correct);
+N_sup_vec = min(N_max, ceil(2*pi*r*F/c));
 
-        G_sym(i,j,1:numel(G1))  = reshape(G1, 1, 1, []);
-        G_norm(i,j,1:numel(G2)) = reshape(G2, 1, 1, []);
-        G_phase(i,j,1:numel(G3))= reshape(G3, 1, 1, []);
-        G_tot(i,j,1:numel(G4))  = reshape(G4, 1, 1, []);
-        G_tot_glob(i,j) = G5;
-    end
+for n_sup = unique(N_sup_vec(:)).'
+    f_idx = find(N_sup_vec == n_sup);
+    n_f = length(f_idx);
+    n_t = length(T);
+
+    % Appiattisce tutti i bin (f, t) con lo stesso N_sup in [B x M]
+    A_batch = reshape(alpha(f_idx, :, :), n_f * n_t, []);
+
+    [~, G1, G2, G3, G4, G5] = PCM_vectorized(A_batch, n_sup, eta, correct);
+
+    G_sym(f_idx, :, 1:(n_sup+1))   = reshape(G1, n_f, n_t, n_sup+1);
+    G_norm(f_idx, :, 1:(n_sup+1))  = reshape(G2, n_f, n_t, n_sup+1);
+    G_phase(f_idx, :, 1:(n_sup+1)) = reshape(G3, n_f, n_t, n_sup+1);
+    G_tot(f_idx, :, 1:(n_sup+1))   = reshape(G4, n_f, n_t, n_sup+1);
+    G_tot_glob(f_idx, :)           = reshape(G5, n_f, n_t);
 end
 %% check
 
@@ -130,11 +146,10 @@ scatter3(source_pos(1), source_pos(2), source_pos(3), '*')
 figure(2)
 for i=1:N_max+1
     subplot(sqrt(N_max+1),sqrt(N_max+1),i)
-    imagesc(T(1:end), F(1:end), 20*log10(G_sym(:,:,i)));
+    imagesc(T(1:end), F(1:end), G_phase(:,:,i));
     axis xy;
-    clim([-20, 0])
     xlabel('T'); ylabel('F');
-    colorbar; title('G');
+    colorbar; title('G_{}');
 end
 
 % g norm droppa un sacco quando la stanza non è anecoica
@@ -144,9 +159,8 @@ end
 %% plot G glob e confronto con spettrogramma sorgente
 figure(8)
 x1 = subplot(2,1,1);
-imagesc(T(1:end), F(1:end), 20*log10(G_tot_glob));
+imagesc(T(1:end), F(1:end), G_tot_glob);
 axis xy;
-clim([-30 0])
 xlabel('T'); ylabel('F');
 %colorbar;
 title('G_{tot glob}');

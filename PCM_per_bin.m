@@ -20,8 +20,12 @@
 % rows: N+1
 % columns: 2N+1
 
-function [S_hat, G_sym, G_norm, G_phase, G_tot, G_tot_glob] = PCM_per_bin(alpha, N_sup, eta)
+function [S_hat, G_sym, G_norm, G_phase, G_tot, G_tot_glob] = PCM_per_bin(alpha, N_sup, eta, correct)
     S = 0;
+    
+    if correct == 1
+        A = alpha_real_to_complex_vec(A, N_sup);
+    end
 
     for j=1:N_sup+1
         n = j-1;
