@@ -1,4 +1,4 @@
-%% DPD (direct path dominance test)
+0%% DPD (direct path dominance test)
 % N = 3, M = 16
 % Y contiene armoniche sferiche
 % no coeff radiali perché le rir sono generate senza
